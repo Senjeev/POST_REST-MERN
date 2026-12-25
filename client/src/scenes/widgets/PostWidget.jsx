@@ -14,7 +14,7 @@ import WidgetWrapper from "../../components/WidgetWrapper";
 import DownloadOutlined from "@mui/icons-material/DownloadOutlined";
 import { saveAs } from "file-saver";
 import useApiFetch from "../../useApiFetch";
-import { API_URL } from "../../config";
+import { API_URL, pictureUrl } from "../../config";
 
 const PostWidget = ({
   postId,
@@ -52,12 +52,10 @@ const PostWidget = ({
   const handleDownload = async () => {
     try {
       // Fetch the image as a blob
-      const response = await fetch(
-        `${API_URL}/assets/${picturePath}`
-      );
+      const response = await fetch(pictureUrl(picturePath));
       const blob = await response.blob();
       // Use file-saver's saveAs to trigger the download with the image's original name
-      saveAs(blob, picturePath);
+      saveAs(blob, picturePath.split("/").pop());
     } catch (error) {
       console.error("Error downloading the file", error);
     }
@@ -80,7 +78,7 @@ const PostWidget = ({
           height="auto"
           alt="post"
           style={{ borderRadius: "0.75rem", marginTop: "0.75rem" }}
-          src={`${API_URL}/assets/${picturePath}`}
+          src={pictureUrl(picturePath)}
         />
       )}
       <FlexBetween mt="0.25rem">

@@ -1,5 +1,6 @@
 import Post from "../models/Post.js";
 import User from "../models/User.js";
+import { storePicture } from "../storePicture.js";
 
 // Create
 export const createPost = async (req, res) => {
@@ -18,7 +19,7 @@ export const createPost = async (req, res) => {
       location: user.location,
       description,
       userPicturePath: user.picturePath,
-      picturePath: req.file?.filename,
+      picturePath: await storePicture(req.file),
       likes: {},
       comments: [],
     });
@@ -28,7 +29,7 @@ export const createPost = async (req, res) => {
     const posts = await Post.find();
     res.status(201).json(posts); 
   } catch (err) {
-    res.status(409).json({ message: err.message });
+    res.status(err.status || 409).json({ message: err.message });
   }
 };
 
