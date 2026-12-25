@@ -3,15 +3,18 @@ import { useDispatch, useSelector } from "react-redux";
 import { setPosts } from "../../state";
 import PostWidget from "./PostWidget.jsx";
 import { PostAddSharp } from "@mui/icons-material";
+import useApiFetch from "../../useApiFetch";
+import { API_URL } from "../../config";
 
 const PostsWidget = ({ userId, isProfile = false }) => {
   const dispatch = useDispatch();
+  const apiFetch = useApiFetch();
   const posts = useSelector((state) => state.posts);
   const token = useSelector((state) => state.token);
 
   const getPosts = async () => {
     try {
-      const response = await fetch("https://post-rest-front.onrender.com/posts", {
+      const response = await apiFetch(`${API_URL}/posts`, {
         method: "GET",
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -37,8 +40,8 @@ const PostsWidget = ({ userId, isProfile = false }) => {
 
   const getUserPosts = async () => {
     try {
-      const response = await fetch(
-        `https://post-rest-front.onrender.com/posts/${userId}/posts`,
+      const response = await apiFetch(
+        `${API_URL}/posts/${userId}/posts`,
         {
           method: "GET",
           headers: { Authorization: `Bearer ${token}` },

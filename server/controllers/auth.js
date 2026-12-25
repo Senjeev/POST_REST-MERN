@@ -1,6 +1,7 @@
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
+import { TOKEN_LIFETIME } from "../middleware/auth.js";
 // Register a new user
 export const register = async (req, res) => {
   try {
@@ -9,7 +10,6 @@ export const register = async (req, res) => {
       lastName,
       email,
       password,
-      picturePath,
       friends,
       location,
       occupation,
@@ -25,7 +25,7 @@ export const register = async (req, res) => {
       lastName,
       email,
       password: passHash, // Save the hashed password
-      picturePath,
+      picturePath: req.file?.filename,
       friends,
       location,
       occupation,
@@ -54,9 +54,9 @@ export const login = async (req, res) => {
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) return res.status(400).json({ msg: "Invalid Credentials" });
 
-    const token = jwt.sign({ id: user._id }, process.env.JWT_KEY);
-    console.log(token);
-    delete user.password;
+    const token = jwt.sign({ id: user._id }, process.env.JWT_KEY, {
+      expiresIn: TOKEN_LIFETIME,
+    });
     res.status(200).json({ token, user });
   } catch (err) {
     res.status(500).json({ error: err.message });

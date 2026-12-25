@@ -24,14 +24,17 @@ import { setPosts } from "../../state";
 import UserImage from "../../components/UserImage";
 import WidgetWrapper from "../../components/WidgetWrapper";
 import FlexBetween from "../../components/FlexBetween";
+import useApiFetch from "../../useApiFetch";
+import { API_URL } from "../../config";
 
 const MyPostWidget = ({ picturePath }) => {
   const dispatch = useDispatch();
+  const apiFetch = useApiFetch();
   const [isImage, setIsImage] = useState(false);
   const [image, setImage] = useState(null);
   const [post, setPost] = useState("");
+  const [error, setError] = useState("");
   const { palette } = useTheme();
-  const { _id } = useSelector((state) => state.user);
   const token = useSelector((state) => state.token);
   const isNonMobileScreens = useMediaQuery("(min-width: 1000px)");
   const mediumMain = palette.neutral.mediumMain;
@@ -39,20 +42,24 @@ const MyPostWidget = ({ picturePath }) => {
 
   const handlePost = async () => {
     const formData = new FormData();
-    formData.append("userId", _id);
     formData.append("description", post);
     if (image) {
       formData.append("picture", image);
-      formData.append("picturePath", image.name);
     }
 
-    const response = await fetch(`https://post-rest-front.onrender.com/posts`, {
+    const response = await apiFetch(`${API_URL}/posts`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}` },
       body: formData,
     });
-    const posts = await response.json();
-    dispatch(setPosts({ posts }));
+    const data = await response.json();
+    if (!response.ok) {
+      // Keep the feed and the draft when the server rejects a post
+      setError(data.message || "Could not create the post");
+      return;
+    }
+    setError("");
+    dispatch(setPosts({ posts: data }));
     setImage(null);
     setPost("");
   };
@@ -116,6 +123,12 @@ const MyPostWidget = ({ picturePath }) => {
             )}
           </Dropzone>
         </Box>
+      )}
+
+      {error && (
+        <Typography color="error" mt="1rem">
+          {error}
+        </Typography>
       )}
 
       <Divider sx={{ margin: "1.25rem 0" }} />

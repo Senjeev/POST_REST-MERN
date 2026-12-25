@@ -7,6 +7,7 @@ import multer from "multer";
 import morgan from "morgan";
 import helmet from "helmet";
 import path from "path";
+import { randomUUID } from "crypto";
 import { fileURLToPath } from "url";
 import { login, register } from "./controllers/auth.js";
 import authRoutes from "./routes/auth.js";
@@ -33,21 +34,42 @@ app.use(cors());
 app.use("/assets", express.static(path.join(__dirname, "public/assets")));
 
 // Storage for files
+const IMAGE_EXTENSIONS = {
+    "image/jpeg": ".jpg",
+    "image/png": ".png",
+    "image/gif": ".gif",
+    "image/webp": ".webp",
+};
 const storage = multer.diskStorage({
     destination: function (req, file, cb) {
         cb(null, "public/assets");
     },
     filename: function (req, file, cb) {
-        cb(null, file.originalname);
+        // Never trust the client's filename: it could overwrite an existing file
+        cb(null, `${randomUUID()}${IMAGE_EXTENSIONS[file.mimetype]}`);
     }
 });
 
-const upload = multer({ storage });
+const upload = multer({
+    storage,
+    limits: { fileSize: 10 * 1024 * 1024 },
+    fileFilter: function (req, file, cb) {
+        if (Object.hasOwn(IMAGE_EXTENSIONS, file.mimetype)) return cb(null, true);
+        cb(new Error("Only JPEG, PNG, GIF or WebP images are allowed"));
+    },
+});
+
+// Report rejected uploads as JSON, which is what the client expects
+const uploadPicture = (req, res, next) =>
+    upload.single("picture")(req, res, (err) => {
+        if (err) return res.status(400).json({ msg: err.message, message: err.message });
+        next();
+    });
 //Routes with files
 
-app.post("/auth/register",upload.single("picture"),register);
+app.post("/auth/register",uploadPicture,register);
 // app.post("/auth/login", login);
-app.post("/posts",upload.single("picture"),verify,createPost);
+app.post("/posts",verify,uploadPicture,createPost);
 //Routes
 
 app.use("/auth",authRoutes);

@@ -5,9 +5,12 @@ import { useNavigate } from "react-router-dom";
 import { setFriends } from "../state/index.js";
 import FlexBetween from "./FlexBetween.jsx";
 import UserImage from "./UserImage.jsx";
+import useApiFetch from "../useApiFetch";
+import { API_URL } from "../config";
 
 const Friend = ({ friendId, name, subtitle, userPicturePath }) => {
   const dispatch = useDispatch();
+  const apiFetch = useApiFetch();
   const navigate = useNavigate();
   const { _id } = useSelector((state) => state.user);
   const token = useSelector((state) => state.token);
@@ -19,11 +22,12 @@ const Friend = ({ friendId, name, subtitle, userPicturePath }) => {
   const main = palette.neutral.main;
   const medium = palette.neutral.medium;
 
-  const isFriend = friends.find((friend) => friend._id === friendId);
+  // Login returns friends as ids; the friend list request returns full objects
+  const isFriend = friends.some((friend) => (friend._id ?? friend) === friendId);
 
   const patchFriend = async () => {
-    const response = await fetch(
-      `https://post-rest-front.onrender.com/users/${_id}/${friendId}`,
+    const response = await apiFetch(
+      `${API_URL}/users/${_id}/${friendId}`,
       {
         method: "PATCH",
         headers: {
@@ -32,6 +36,8 @@ const Friend = ({ friendId, name, subtitle, userPicturePath }) => {
         },
       }
     );
+    // An error response is not a friend list; saving it would crash the page
+    if (!response.ok) return;
     const data = await response.json();
     dispatch(setFriends({ friends: data }));
   };
@@ -64,16 +70,18 @@ const Friend = ({ friendId, name, subtitle, userPicturePath }) => {
           </Typography>
         </Box>
       </FlexBetween>
-      <IconButton
-        onClick={() => patchFriend()}
-        sx={{ backgroundColor: primaryLight, p: "0.6rem" }}
-      >
-        {isFriend ? (
-          <PersonRemoveOutlined sx={{ color: primaryDark }} />
-        ) : (
-          <PersonAddOutlined sx={{ color: primaryDark }} />
-        )}
-      </IconButton>
+      {friendId !== _id && (
+        <IconButton
+          onClick={() => patchFriend()}
+          sx={{ backgroundColor: primaryLight, p: "0.6rem" }}
+        >
+          {isFriend ? (
+            <PersonRemoveOutlined sx={{ color: primaryDark }} />
+          ) : (
+            <PersonAddOutlined sx={{ color: primaryDark }} />
+          )}
+        </IconButton>
+      )}
     </FlexBetween>
   );
 };

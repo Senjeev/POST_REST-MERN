@@ -13,9 +13,12 @@ import FlexBetween from "../../components/FlexBetween";
 import WidgetWrapper from "../../components/WidgetWrapper";4
 import twitter from "../../assets/twitter.png"
 import linkedin from "../../assets/linkedin.png"
+import useApiFetch from "../../useApiFetch";
+import { API_URL } from "../../config";
 
 const UserWidget = ({ userId, picturePath }) => {
   const [user, setUser] = useState(null);
+  const apiFetch = useApiFetch();
   const { palette } = useTheme();
   const navigate = useNavigate();
   const token = useSelector((state) => state.token);
@@ -24,7 +27,7 @@ const UserWidget = ({ userId, picturePath }) => {
   const main = palette.neutral.main;
 
   const getUser = async () => {
-    const response = await fetch(`https://post-rest-front.onrender.com/users/${userId}`, {
+    const response = await apiFetch(`${API_URL}/users/${userId}`, {
       method: "GET",
       headers: { Authorization: `Bearer ${token}` },
     });

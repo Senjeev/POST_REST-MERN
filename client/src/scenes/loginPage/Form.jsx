@@ -18,6 +18,7 @@ import { setLogin } from "../../state";
 import Dropzone from "react-dropzone";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import FlexBetween from "../../components/FlexBetween";
+import { API_URL } from "../../config";
 
 // Validation Schemas
 const registerSchema = yup.object().shape({
@@ -74,7 +75,7 @@ const Form = () => {
       }
       formData.append("picturePath", values.picture.name);
 
-      const savedUserResponse = await fetch("https://post-rest-front.onrender.com/auth/register", {
+      const savedUserResponse = await fetch(`${API_URL}/auth/register`, {
         method: "POST",
         body: formData,
       });
@@ -99,7 +100,7 @@ const Form = () => {
     try {
       setLoading(true);
 
-      const loggedInResponse = await fetch("https://post-rest-front.onrender.com/auth/login", {
+      const loggedInResponse = await fetch(`${API_URL}/auth/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(values),

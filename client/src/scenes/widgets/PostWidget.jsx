@@ -13,6 +13,8 @@ import Friend from "../../components/Friend";
 import WidgetWrapper from "../../components/WidgetWrapper";
 import DownloadOutlined from "@mui/icons-material/DownloadOutlined";
 import { saveAs } from "file-saver";
+import useApiFetch from "../../useApiFetch";
+import { API_URL } from "../../config";
 
 const PostWidget = ({
   postId,
@@ -27,6 +29,7 @@ const PostWidget = ({
 }) => {
   const [isComments, setIsComments] = useState(false);
   const dispatch = useDispatch();
+  const apiFetch = useApiFetch();
   const token = useSelector((state) => state.token);
   const loggedInUserId = useSelector((state) => state.user._id);
   const isLiked = Boolean(likes[loggedInUserId]);
@@ -37,13 +40,11 @@ const PostWidget = ({
   const primary = palette.primary.main;
 
   const patchLike = async () => {
-    const response = await fetch(`https://post-rest-front.onrender.com/posts/${postId}/like`, {
+    const response = await apiFetch(`${API_URL}/posts/${postId}/like`, {
       method: "PATCH",
       headers: {
         Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
       },
-      body: JSON.stringify({ userId: loggedInUserId }),
     });
     const updatedPost = await response.json();
     dispatch(setPost({ post: updatedPost }));
@@ -52,7 +53,7 @@ const PostWidget = ({
     try {
       // Fetch the image as a blob
       const response = await fetch(
-        `https://post-rest-front.onrender.com/assets/${picturePath}`
+        `${API_URL}/assets/${picturePath}`
       );
       const blob = await response.blob();
       // Use file-saver's saveAs to trigger the download with the image's original name
@@ -79,7 +80,7 @@ const PostWidget = ({
           height="auto"
           alt="post"
           style={{ borderRadius: "0.75rem", marginTop: "0.75rem" }}
-          src={`https://post-rest-front.onrender.com/assets/${picturePath}`}
+          src={`${API_URL}/assets/${picturePath}`}
         />
       )}
       <FlexBetween mt="0.25rem">
