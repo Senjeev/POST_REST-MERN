@@ -50,6 +50,8 @@ export const addRemoveFriend = async (req, res) => {
     const { id, friendId } = req.params;
     if (id !== req.user.id)
       return res.status(403).json({ message: "You can only edit your own friends" });
+    if (id === friendId)
+      return res.status(400).json({ message: "You can't add yourself as a friend" });
 
     const user = await User.findById(id);
     const friend = await User.findById(friendId);

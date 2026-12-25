@@ -22,6 +22,8 @@ const FriendListWidget = ({ userId }) => {
         headers: { Authorization: `Bearer ${token}` },
       }
     );
+    // An error response is not a friend list; saving it would crash the page
+    if (!response.ok) return;
     const data = await response.json();
     dispatch(setFriends({ friends: data }));
   };
