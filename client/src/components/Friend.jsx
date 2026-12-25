@@ -22,7 +22,8 @@ const Friend = ({ friendId, name, subtitle, userPicturePath }) => {
   const main = palette.neutral.main;
   const medium = palette.neutral.medium;
 
-  const isFriend = friends.find((friend) => friend._id === friendId);
+  // Login returns friends as ids; the friend list request returns full objects
+  const isFriend = friends.some((friend) => (friend._id ?? friend) === friendId);
 
   const patchFriend = async () => {
     const response = await apiFetch(
