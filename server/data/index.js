@@ -1,7 +1,13 @@
 import mongoose from "mongoose";
+import dotenv from "dotenv";
 
-// MongoDB connection URL
-const dbUrl = "mongodb+srv://senjeev:senjeev77@cluster0.bgpnjfj.mongodb.net/test"; // Replace 'your_database_name' with your DB name
+// MongoDB connection URL, read from server/.env (run this script from server/)
+dotenv.config();
+const dbUrl = process.env.MONGO_URL;
+if (!dbUrl) {
+  console.error("MONGO_URL is not set. Add it to server/.env and run this from server/.");
+  process.exit(1);
+}
 
 // User schema
 const userSchema = new mongoose.Schema({

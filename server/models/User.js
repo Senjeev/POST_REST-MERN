@@ -37,7 +37,16 @@ const UserSchema = new mongoose.Schema(
     viewedProfile: Number,
     impressions: Number,
   },
-  { timestamps: true }
+  {
+    timestamps: true,
+    // Keep the password hash out of every JSON response
+    toJSON: {
+      transform: (doc, ret) => {
+        delete ret.password;
+        return ret;
+      },
+    },
+  }
 );
 const User=mongoose.model("User",UserSchema);
 export default User;

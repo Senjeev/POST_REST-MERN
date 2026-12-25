@@ -4,20 +4,21 @@ import User from "../models/User.js";
 // Create
 export const createPost = async (req, res) => {
   try {
-    const { userUId, description, picturePath } = req.body;
-    const user = await User.findById(userUId);
+    const { description } = req.body;
+    const userId = req.user.id;
+    const user = await User.findById(userId);
 
     if(!user)
       return res.status(400).json({ "message" : "User not found" })
     
     const newPost = new Post({
-      userId: userUId,
+      userId,
       firstName: user.firstName,
       lastName: user.lastName,
       location: user.location,
       description,
       userPicturePath: user.picturePath,
-      picturePath,
+      picturePath: req.file?.filename,
       likes: {},
       comments: [],
     });
@@ -56,9 +57,10 @@ export const getUserPosts = async (req, res) => {
 export const likePost = async (req, res) => {
   try {
     const { id } = req.params; 
-    const { userId } = req.body; 
+    const userId = req.user.id;
 
     const post = await Post.findById(id);
+    if (!post) return res.status(404).json({ message: "Post not found" });
     
     const isLiked = post.likes.get(userId);
     

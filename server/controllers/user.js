@@ -6,8 +6,15 @@ export const getUser = async (req, res) => {
   try {
     const { id } = req.params;
     const user = await User.findById(id);
-    res.status(200).json(user);
-  } catch (err) {}
+    if (!user) return res.status(404).json({ message: "User not found" });
+
+    const profile = user.toJSON();
+    // Only the account owner may see their email
+    if (id !== req.user.id) delete profile.email;
+    res.status(200).json(profile);
+  } catch (err) {
+    res.status(404).json({ message: err.message });
+  }
 };
 
 export const getUserFriends = async (req, res) => {
@@ -41,16 +48,25 @@ export const getUserFriends = async (req, res) => {
 export const addRemoveFriend = async (req, res) => {
   try {
     const { id, friendId } = req.params;
+    if (id !== req.user.id)
+      return res.status(403).json({ message: "You can only edit your own friends" });
 
     const user = await User.findById(id);
     const friend = await User.findById(friendId);
+    if (!user || !friend)
+      return res.status(404).json({ message: "User not found" });
 
-    if (user.friends.includes(friendId)) {
-      user.friends = user.friends.filter((id) => id !== friendId);
-      friend.friends = friend.friends.filter((id) => id !== id);
+    // Stored ids may be strings or ObjectIds, so compare them as strings
+    const has = (list, target) => list.some((item) => String(item) === target);
+    const without = (list, target) =>
+      list.filter((item) => String(item) !== target);
+
+    if (has(user.friends, friendId)) {
+      user.friends = without(user.friends, friendId);
+      friend.friends = without(friend.friends, id);
     } else {
       user.friends.push(friendId);
-      friend.friends.push(id);
+      if (!has(friend.friends, id)) friend.friends.push(id);
     }
     await user.save();
     await friend.save();

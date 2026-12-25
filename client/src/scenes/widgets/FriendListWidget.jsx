@@ -4,16 +4,19 @@ import { useDispatch, useSelector } from "react-redux";
 import { setFriends } from "../../state";
 import Friend from "../../components/Friend";
 import WidgetWrapper from "../../components/WidgetWrapper";
+import useApiFetch from "../../useApiFetch";
+import { API_URL } from "../../config";
 
 const FriendListWidget = ({ userId }) => {
   const dispatch = useDispatch();
+  const apiFetch = useApiFetch();
   const { palette } = useTheme();
   const token = useSelector((state) => state.token);
   const friends = useSelector((state) => state.user.friends);
 
   const getFriends = async () => {
-    const response = await fetch(
-      `https://post-rest-front.onrender.com/users/${userId}/friends`,
+    const response = await apiFetch(
+      `${API_URL}/users/${userId}/friends`,
       {
         method: "GET",
         headers: { Authorization: `Bearer ${token}` },

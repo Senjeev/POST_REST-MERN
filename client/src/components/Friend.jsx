@@ -5,9 +5,12 @@ import { useNavigate } from "react-router-dom";
 import { setFriends } from "../state/index.js";
 import FlexBetween from "./FlexBetween.jsx";
 import UserImage from "./UserImage.jsx";
+import useApiFetch from "../useApiFetch";
+import { API_URL } from "../config";
 
 const Friend = ({ friendId, name, subtitle, userPicturePath }) => {
   const dispatch = useDispatch();
+  const apiFetch = useApiFetch();
   const navigate = useNavigate();
   const { _id } = useSelector((state) => state.user);
   const token = useSelector((state) => state.token);
@@ -22,8 +25,8 @@ const Friend = ({ friendId, name, subtitle, userPicturePath }) => {
   const isFriend = friends.find((friend) => friend._id === friendId);
 
   const patchFriend = async () => {
-    const response = await fetch(
-      `https://post-rest-front.onrender.com/users/${_id}/${friendId}`,
+    const response = await apiFetch(
+      `${API_URL}/users/${_id}/${friendId}`,
       {
         method: "PATCH",
         headers: {

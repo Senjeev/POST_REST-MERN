@@ -1,4 +1,5 @@
 import { Box } from "@mui/material";
+import { API_URL } from "../config";
 
 const UserImage = ({ image, size = "60px" }) => {
   return (
@@ -8,7 +9,7 @@ const UserImage = ({ image, size = "60px" }) => {
         width={size}
         height={size}
         alt="user"
-        src={`https://post-rest-front.onrender.com/assets/${image}`}
+        src={`${API_URL}/assets/${image}`}
       />
     </Box>
   );
