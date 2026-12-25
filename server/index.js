@@ -7,7 +7,6 @@ import multer from "multer";
 import morgan from "morgan";
 import helmet from "helmet";
 import path from "path";
-import { randomUUID } from "crypto";
 import { fileURLToPath } from "url";
 import { login, register } from "./controllers/auth.js";
 import authRoutes from "./routes/auth.js";
@@ -33,28 +32,14 @@ app.use(cors());
 
 app.use("/assets", express.static(path.join(__dirname, "public/assets")));
 
-// Storage for files
-const IMAGE_EXTENSIONS = {
-    "image/jpeg": ".jpg",
-    "image/png": ".png",
-    "image/gif": ".gif",
-    "image/webp": ".webp",
-};
-const storage = multer.diskStorage({
-    destination: function (req, file, cb) {
-        cb(null, "public/assets");
-    },
-    filename: function (req, file, cb) {
-        // Never trust the client's filename: it could overwrite an existing file
-        cb(null, `${randomUUID()}${IMAGE_EXTENSIONS[file.mimetype]}`);
-    }
-});
+// Pictures are checked here, then stored in Cloudinary by the controllers
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"];
 
 const upload = multer({
-    storage,
+    storage: multer.memoryStorage(),
     limits: { fileSize: 10 * 1024 * 1024 },
     fileFilter: function (req, file, cb) {
-        if (Object.hasOwn(IMAGE_EXTENSIONS, file.mimetype)) return cb(null, true);
+        if (IMAGE_TYPES.includes(file.mimetype)) return cb(null, true);
         cb(new Error("Only JPEG, PNG, GIF or WebP images are allowed"));
     },
 });
@@ -76,8 +61,9 @@ app.use("/auth",authRoutes);
 app.use("/users",userRoutes);
 app.use("/posts",postRoutes);
 
+// Without an answer, a missing picture would leave the browser waiting
 app.use("/assets", (req, res) => {
-
+    res.sendStatus(404);
 });
 
 // MongoDB Connection

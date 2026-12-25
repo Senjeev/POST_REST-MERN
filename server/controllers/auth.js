@@ -1,6 +1,7 @@
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
+import { storePicture } from "../storePicture.js";
 import { TOKEN_LIFETIME } from "../middleware/auth.js";
 // Register a new user
 export const register = async (req, res) => {
@@ -25,7 +26,6 @@ export const register = async (req, res) => {
       lastName,
       email,
       password: passHash, // Save the hashed password
-      picturePath: req.file?.filename,
       friends,
       location,
       occupation,
@@ -33,12 +33,19 @@ export const register = async (req, res) => {
       impressions: Math.floor(Math.random() * 10000),
     });
 
+    // Check everything first, so a rejected sign-up doesn't leave a picture behind
+    await newUser.validate();
+    if (await User.exists({ email: newUser.email }))
+      return res.status(409).json({ msg: "Email is already in use" });
+    if (req.file) newUser.picturePath = await storePicture(req.file);
+
     // Save the user to the database
     const saveuser = await newUser.save();
 
     // Return the saved user data as a response
     res.status(201).json(saveuser);
   } catch (err) {
+    if (err.status) return res.status(err.status).json({ msg: err.message });
     res.status(500).json({ error: err.message });
   }
 };
