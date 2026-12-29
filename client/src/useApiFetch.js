@@ -8,8 +8,10 @@ const useApiFetch = () => {
   return async (url, options) => {
     const response = await fetch(url, options);
     if (response.status === 401) {
-      dispatch(setLogout());
-      throw new Error("Session expired");
+      dispatch(setLogout({ isExpired: true }));
+      throw Object.assign(new Error("Session expired"), {
+        isSessionExpired: true,
+      });
     }
     return response;
   };

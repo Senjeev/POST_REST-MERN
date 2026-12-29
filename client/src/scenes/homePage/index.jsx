@@ -1,45 +1,41 @@
-import { Box, useMediaQuery } from "@mui/material";
+import { useState } from "react";
+import { useMediaQuery } from "@mui/material";
 import { useSelector } from "react-redux";
-import Navbar from "../navBar";
-import UserWidget from "../widgets/UserWidget";
-import MyPostWidget from "../widgets/MyPostWidget";
-import PostsWidget from "../widgets/PostsWidget";
+import Column from "../../components/Column";
+import PageLayout from "../../components/PageLayout";
+import ScreenReaderText from "../../components/ScreenReaderText";
+import SideColumn from "../../components/SideColumn";
 import AdvertWidget from "../widgets/AdvertWidget";
 import FriendListWidget from "../widgets/FriendListWidget";
+import MyPostWidget from "../widgets/MyPostWidget";
+import PostsWidget from "../widgets/PostsWidget";
+import YouWidget from "../widgets/YouWidget";
+import usePosts from "../../usePosts";
 
 const HomePage = () => {
-  const isNonMobileScreens = useMediaQuery("(min-width:1000px)");
-  const { _id, picturePath } = useSelector((state) => state.user);
+  const isWide = useMediaQuery((theme) => theme.breakpoints.up("lg"));
+  const userId = useSelector((state) => state.user._id);
+  const [newPostId, setNewPostId] = useState(null);
+  const feed = usePosts();
 
   return (
-    <Box>
-      <Navbar />
-      <Box
-        width="100%"
-        padding="2rem 6%"
-        display={isNonMobileScreens ? "flex" : "block"}
-        gap="0.5rem"
-        justifyContent="space-between"
-      >
-        <Box flexBasis={isNonMobileScreens ? "26%" : undefined}>
-          <UserWidget userId={_id} picturePath={picturePath} />
-        </Box>
-        <Box
-          flexBasis={isNonMobileScreens ? "42%" : undefined}
-          mt={isNonMobileScreens ? undefined : "2rem"}
+    <PageLayout columns="minmax(0, 760px) 300px">
+      <Column sx={{ gap: { xs: "14px", sm: "22px" } }}>
+        <ScreenReaderText component="h1">Feed</ScreenReaderText>
+        <MyPostWidget onPosted={setNewPostId} />
+        <PostsWidget feed={feed} newPostId={newPostId} />
+      </Column>
+      {isWide && (
+        <SideColumn
+          component="aside"
+          aria-label="You, your friends and a sponsor"
         >
-          <MyPostWidget picturePath={picturePath} />
-          <PostsWidget userId={_id} />
-        </Box>
-        {isNonMobileScreens && (
-          <Box flexBasis="26%">
-            <AdvertWidget />
-            <Box m="2rem 0" />
-            <FriendListWidget userId={_id} />
-          </Box>
-        )}
-      </Box>
-    </Box>
+          <YouWidget />
+          <FriendListWidget userId={userId} />
+          <AdvertWidget />
+        </SideColumn>
+      )}
+    </PageLayout>
   );
 };
 

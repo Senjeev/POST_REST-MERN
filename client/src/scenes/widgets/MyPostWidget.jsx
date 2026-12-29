@@ -1,184 +1,219 @@
-import {
-  EditOutlined,
-  DeleteOutlined,
-  AttachFileOutlined,
-  GifBoxOutlined,
-  ImageOutlined,
-  MicOutlined,
-  MoreHorizOutlined,
-} from "@mui/icons-material";
-import {
-  Box,
-  Divider,
-  Typography,
-  InputBase,
-  useTheme,
-  Button,
-  IconButton,
-  useMediaQuery,
-} from "@mui/material";
-import Dropzone from "react-dropzone";
-import { useState } from "react";
+import { ImageOutlined } from "@mui/icons-material";
+import { Box, Button, InputBase, Typography } from "@mui/material";
+import { useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
+import { useLocation, useNavigate } from "react-router-dom";
 import { setPosts } from "../../state";
+import { COMPOSER_ID, focusComposer } from "../../components/composerFocus";
+import { dropArea } from "../../components/dropArea";
+import SubmitButton from "../../components/SubmitButton";
 import UserImage from "../../components/UserImage";
 import WidgetWrapper from "../../components/WidgetWrapper";
-import FlexBetween from "../../components/FlexBetween";
 import useApiFetch from "../../useApiFetch";
+import {
+  PICTURE_HINT,
+  PICTURE_REFUSED,
+  usePictureDrop,
+  usePicturePreview,
+} from "../../usePicture";
+import useToast from "../../useToast";
 import { API_URL } from "../../config";
 
-const MyPostWidget = ({ picturePath }) => {
+/* eslint-disable react/prop-types */
+const ErrorText = ({ children }) => (
+  <Typography
+    role="alert"
+    variant="body2"
+    color="error"
+    fontWeight={600}
+    mt="8px"
+  >
+    {children}
+  </Typography>
+);
+
+const PictureDrop = ({ onPick }) => {
+  const { getRootProps, getInputProps, problem } = usePictureDrop(onPick);
+
+  return (
+    <>
+      <Box
+        {...getRootProps({ role: "button" })}
+        sx={{ ...dropArea, mt: "10px", padding: "22px", textAlign: "center" }}
+      >
+        <input {...getInputProps()} />
+        <Typography>
+          Drop an image here, or{" "}
+          <Box component="b" fontWeight={600} color="link">
+            choose a file
+          </Box>
+        </Typography>
+        <Typography variant="body2">{PICTURE_HINT}</Typography>
+      </Box>
+      {problem && <ErrorText>{problem}</ErrorText>}
+    </>
+  );
+};
+
+// "onPosted" gets the new post's id
+const MyPostWidget = ({ onPosted }) => {
   const dispatch = useDispatch();
   const apiFetch = useApiFetch();
-  const [isImage, setIsImage] = useState(false);
+  const toast = useToast();
+  const navigate = useNavigate();
+  const { state: arrival } = useLocation();
+  const [text, setText] = useState("");
   const [image, setImage] = useState(null);
-  const [post, setPost] = useState("");
+  const [isPicking, setIsPicking] = useState(false);
+  const [isPosting, setIsPosting] = useState(false);
   const [error, setError] = useState("");
-  const { palette } = useTheme();
+  const imageButton = useRef(null);
+  const preview = usePicturePreview(image);
   const token = useSelector((state) => state.token);
-  const isNonMobileScreens = useMediaQuery("(min-width: 1000px)");
-  const mediumMain = palette.neutral.mediumMain;
-  const medium = palette.neutral.medium;
+  const { _id, firstName, lastName, picturePath } = useSelector(
+    (state) => state.user
+  );
 
-  const handlePost = async () => {
-    const formData = new FormData();
-    formData.append("description", post);
-    if (image) {
-      formData.append("picture", image);
-    }
+  // The Post tab on another page leads here, ready to type
+  useEffect(() => {
+    if (!arrival?.write) return;
+    focusComposer();
+    navigate(".", { replace: true, state: null });
+  }, [arrival, navigate]);
 
-    const response = await apiFetch(`${API_URL}/posts`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}` },
-      body: formData,
-    });
-    const data = await response.json();
-    if (!response.ok) {
-      // Keep the feed and the draft when the server rejects a post
-      setError(data.message || "Could not create the post");
-      return;
-    }
+  const chooseImage = (file) => {
+    setImage(file);
+    setIsPicking(false);
     setError("");
-    dispatch(setPosts({ posts: data }));
-    setImage(null);
-    setPost("");
+    // The control that was just used is gone; stay near it
+    imageButton.current.focus();
+  };
+
+  const handlePost = async (event) => {
+    event.preventDefault();
+    if (isPosting) return;
+    setIsPosting(true);
+    setError("");
+
+    const formData = new FormData();
+    formData.append("description", text.trim());
+    if (image) formData.append("picture", image);
+
+    try {
+      const response = await apiFetch(`${API_URL}/posts`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData,
+      });
+      if (!response.ok) {
+        // Keep the draft. Sending a refused picture again would not help
+        setError(
+          response.status === 400 && image
+            ? PICTURE_REFUSED
+            : "Your post wasn't sent. Your text is still here, so try again."
+        );
+        return;
+      }
+      // The reply holds everyone's posts; ids sort by age
+      const posts = await response.json();
+      const ownIds = posts
+        .filter((post) => post.userId === _id)
+        .map((post) => post._id)
+        .sort();
+      dispatch(setPosts({ posts }));
+      onPosted?.(ownIds.at(-1));
+      setText("");
+      setImage(null);
+      setIsPicking(false);
+      toast("Posted");
+    } catch (failure) {
+      if (!failure.isSessionExpired)
+        setError("Your post wasn't sent. Your text is still here, so try again.");
+    } finally {
+      setIsPosting(false);
+    }
   };
 
   return (
-    <WidgetWrapper>
-      <FlexBetween gap="1.5rem">
-        <UserImage image={picturePath} />
-        <InputBase
-          placeholder="What's on your mind..."
-          onChange={(e) => setPost(e.target.value)}
-          value={post}
-          sx={{
-            width: "100%",
-            backgroundColor: palette.neutral.light,
-            borderRadius: "2rem",
-            padding: "1rem 2rem",
-          }}
+    <WidgetWrapper
+      component="form"
+      onSubmit={handlePost}
+      sx={{
+        border: "1.5px solid transparent",
+        transition: (theme) => theme.transitions.create("border-color"),
+        "&:focus-within": { borderColor: "focus" },
+      }}
+    >
+      <Box display="flex" alignItems="flex-start" gap="14px">
+        <UserImage
+          image={picturePath}
+          name={`${firstName} ${lastName}`}
+          size={48}
         />
-      </FlexBetween>
-      {isImage && (
-        <Box
-          border={`1px solid ${medium}`}
-          borderRadius="5px"
-          mt="1rem"
-          p="1rem"
-        >
-          <Dropzone
-            acceptedFiles=".jpg,.jpeg,.png"
-            multiple={false}
-            onDrop={(acceptedFiles) => setImage(acceptedFiles[0])}
-          >
-            {({ getRootProps, getInputProps }) => (
-              <FlexBetween>
-                <Box
-                  {...getRootProps()}
-                  border={`2px dashed ${palette.primary.main}`}
-                  p="1rem"
-                  width="100%"
-                  sx={{ "&:hover": { cursor: "pointer" } }}
-                >
-                  <input {...getInputProps()} />
-                  {!image ? (
-                    <p>Add Image Here</p>
-                  ) : (
-                    <FlexBetween>
-                      <Typography>{image.name}</Typography>
-                      <EditOutlined />
-                    </FlexBetween>
-                  )}
-                </Box>
-                {image && (
-                  <IconButton
-                    onClick={() => setImage(null)}
-                    sx={{ width: "15%" }}
-                  >
-                    <DeleteOutlined />
-                  </IconButton>
-                )}
-              </FlexBetween>
-            )}
-          </Dropzone>
+        <InputBase
+          multiline
+          fullWidth
+          id={COMPOSER_ID}
+          placeholder="What's on your mind?"
+          value={text}
+          readOnly={isPosting}
+          onChange={(event) => setText(event.target.value)}
+          inputProps={{ "aria-label": "Write a post" }}
+          sx={{ padding: "10px 0", fontSize: "1.125rem", lineHeight: 1.5 }}
+        />
+      </Box>
+
+      {image && preview && (
+        <Box position="relative" mt="10px">
+          <Box
+            component="img"
+            src={preview}
+            alt={image.name}
+            sx={{
+              display: "block",
+              width: "100%",
+              height: 300,
+              objectFit: "cover",
+              borderRadius: "16px",
+            }}
+          />
+          {!isPosting && (
+            <Button
+              variant="outlined"
+              onClick={() => chooseImage(null)}
+              sx={{
+                position: "absolute",
+                top: 12,
+                right: 12,
+                backgroundColor: "background.paper",
+              }}
+            >
+              Remove
+            </Button>
+          )}
         </Box>
       )}
+      {isPicking && !isPosting && <PictureDrop onPick={chooseImage} />}
+      {error && <ErrorText>{error}</ErrorText>}
 
-      {error && (
-        <Typography color="error" mt="1rem">
-          {error}
-        </Typography>
-      )}
-
-      <Divider sx={{ margin: "1.25rem 0" }} />
-
-      <FlexBetween>
-        <FlexBetween gap="0.25rem" onClick={() => setIsImage(!isImage)}>
-          <ImageOutlined sx={{ color: mediumMain }} />
-          <Typography
-            color={mediumMain}
-            sx={{ "&:hover": { cursor: "pointer", color: medium } }}
-          >
-            Image
-          </Typography>
-        </FlexBetween>
-
-        {isNonMobileScreens ? (
-          <>
-            <FlexBetween gap="0.25rem">
-              <GifBoxOutlined sx={{ color: mediumMain }} />
-              <Typography color={mediumMain}>Clip</Typography>
-            </FlexBetween>
-
-            <FlexBetween gap="0.25rem">
-              <AttachFileOutlined sx={{ color: mediumMain }} />
-              <Typography color={mediumMain}>Attachment</Typography>
-            </FlexBetween>
-
-            <FlexBetween gap="0.25rem">
-              <MicOutlined sx={{ color: mediumMain }} />
-              <Typography color={mediumMain}>Audio</Typography>
-            </FlexBetween>
-          </>
-        ) : (
-          <FlexBetween gap="0.25rem">
-            <MoreHorizOutlined sx={{ color: mediumMain }} />
-          </FlexBetween>
-        )}
-
+      <Box display="flex" justifyContent="space-between" mt="8px">
         <Button
-          disabled={!post}
-          onClick={handlePost}
-          sx={{
-            color: palette.background.alt,
-            backgroundColor: palette.primary.main,
-            borderRadius: "3rem",
-          }}
+          ref={imageButton}
+          aria-expanded={isPicking}
+          onClick={() => setIsPicking(!isPicking)}
+          startIcon={<ImageOutlined />}
+          sx={{ ml: "-12px" }}
         >
-          POST
+          Add image
         </Button>
-      </FlexBetween>
+        <SubmitButton
+          isBusy={isPosting}
+          busyLabel="Posting"
+          disabled={!text.trim()}
+        >
+          Post
+        </SubmitButton>
+      </Box>
     </WidgetWrapper>
   );
 };

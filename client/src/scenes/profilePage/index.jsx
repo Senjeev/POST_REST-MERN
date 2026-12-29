@@ -1,63 +1,97 @@
-import { Box, useMediaQuery } from "@mui/material";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { Button, useMediaQuery } from "@mui/material";
 import { useSelector } from "react-redux";
-import { useParams } from "react-router-dom";
-import Navbar from "../navBar";
+import { Link, useParams } from "react-router-dom";
 import FriendListWidget from "../widgets/FriendListWidget";
 import MyPostWidget from "../widgets/MyPostWidget";
+import PostSkeleton from "../widgets/PostSkeleton";
 import PostsWidget from "../widgets/PostsWidget";
-import UserWidget from "../widgets/UserWidget";
-import useApiFetch from "../../useApiFetch";
-import { API_URL } from "../../config";
+import ProfileHeader, {
+  ProfileHeaderSkeleton,
+} from "../widgets/ProfileHeader";
+import Column from "../../components/Column";
+import PageLayout from "../../components/PageLayout";
+import SideColumn from "../../components/SideColumn";
+import StatusMessage from "../../components/StatusMessage";
+import useApiLoad from "../../useApiLoad";
+import usePosts from "../../usePosts";
 
-const ProfilePage = () => {
+// eslint-disable-next-line react/prop-types
+const Profile = ({ userId }) => {
+  const isWide = useMediaQuery((theme) => theme.breakpoints.up("lg"));
   const [user, setUser] = useState(null);
-  const { userId } = useParams();
-  const apiFetch = useApiFetch();
-  const token = useSelector((state) => state.token);
-  const isNonMobileScreens = useMediaQuery("(min-width:1000px)");
+  const [newPostId, setNewPostId] = useState(null);
+  const isOwnProfile = useSelector((state) => state.user._id) === userId;
 
-  const getUser = async () => {
-    const response = await apiFetch(`${API_URL}/users/${userId}`, {
-      method: "GET",
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    const data = await response.json();
-    setUser(data);
-  };
+  const { status, retry } = useApiLoad(`/users/${userId}`, setUser);
+  const feed = usePosts(userId);
 
-  useEffect(() => {
-    getUser();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  if (status === "notFound")
+    return (
+      <PageLayout maxWidth={808}>
+        <StatusMessage
+          component="h1"
+          heading="We couldn't find that person"
+          action={
+            <Button variant="contained" component={Link} to="/home">
+              Go to feed
+            </Button>
+          }
+        >
+          The account may have been removed, or the link is wrong.
+        </StatusMessage>
+      </PageLayout>
+    );
 
-  if (!user) return null;
+  if (status === "error")
+    return (
+      <PageLayout maxWidth={808}>
+        <StatusMessage
+          component="h1"
+          heading="This profile didn't load"
+          onRetry={() => {
+            retry();
+            feed.retry();
+          }}
+        >
+          Check your connection, then try again.
+        </StatusMessage>
+      </PageLayout>
+    );
 
   return (
-    <Box>
-      <Navbar />
-      <Box
-        width="100%"
-        padding="2rem 6%"
-        display={isNonMobileScreens ? "flex" : "block"}
-        gap="2rem"
-        justifyContent="center"
-      >
-        <Box flexBasis={isNonMobileScreens ? "26%" : undefined}>
-          <UserWidget userId={userId} picturePath={user.picturePath} />
-          <Box m="2rem 0" />
+    <PageLayout columns="minmax(0, 760px) 300px">
+      <Column sx={{ gap: { xs: "14px", sm: "22px" } }}>
+        {user ? (
+          <ProfileHeader
+            user={user}
+            coverPath={feed.posts.find((post) => post.picturePath)?.picturePath}
+            isCoverPending={feed.status === "loading"}
+          />
+        ) : (
+          <ProfileHeaderSkeleton />
+        )}
+        {!isWide && <FriendListWidget userId={userId} isStrip />}
+        {user && isOwnProfile && <MyPostWidget onPosted={setNewPostId} />}
+        {user ? (
+          <PostsWidget feed={feed} person={user} newPostId={newPostId} />
+        ) : (
+          <PostSkeleton />
+        )}
+      </Column>
+      {isWide && (
+        <SideColumn component="aside" aria-label="Friends">
           <FriendListWidget userId={userId} />
-        </Box>
-        <Box
-          flexBasis={isNonMobileScreens ? "42%" : undefined}
-          mt={isNonMobileScreens ? undefined : "2rem"}
-        >
-          <MyPostWidget picturePath={user.picturePath} />
-          <Box m="2rem 0" />
-          <PostsWidget userId={userId} isProfile />
-        </Box>
-      </Box>
-    </Box>
+        </SideColumn>
+      )}
+    </PageLayout>
   );
+};
+
+// The key gives each person a fresh page, so nobody else's details linger
+const ProfilePage = () => {
+  const { userId } = useParams();
+  return <Profile key={userId} userId={userId} />;
 };
 
 export default ProfilePage;
