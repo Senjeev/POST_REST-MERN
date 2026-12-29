@@ -2,9 +2,39 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image" href="src/assets/p5.png" />
+    <link rel="icon" type="image/svg+xml" href="/mark.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Postrest: share posts and photos with friends." />
     <title>Postrest</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- Loaded as "print" first, so a slow font server can't hold up the app -->
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Sora:wght@400..700&display=swap"
+      media="print"
+      onload="this.media = 'all'"
+    />
+    <!-- Colours the page before the app starts, so dark mode doesn't flash white.
+         The two colours match "bg" in src/theme.js -->
+    <style>
+      html {
+        background: #17132a;
+        color-scheme: dark;
+      }
+      html[data-mode="light"] {
+        background: #eeeaf7;
+        color-scheme: light;
+      }
+    </style>
+    <script>
+      try {
+        const saved = JSON.parse(localStorage.getItem("persist:root"));
+        if (saved) document.documentElement.dataset.mode = JSON.parse(saved.mode);
+      } catch {
+        // No readable saved choice: keep the default
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

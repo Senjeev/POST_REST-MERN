@@ -1,113 +1,74 @@
-import { useEffect } from "react";
-import { useDispatch, useSelector } from "react-redux";
-import { setPosts } from "../../state";
-import PostWidget from "./PostWidget.jsx";
-import { PostAddSharp } from "@mui/icons-material";
-import useApiFetch from "../../useApiFetch";
-import { API_URL } from "../../config";
+import { Button } from "@mui/material";
+import { useSelector } from "react-redux";
+import { Link } from "react-router-dom";
+import { focusComposer } from "../../components/composerFocus";
+import ScreenReaderText from "../../components/ScreenReaderText";
+import StatusMessage from "../../components/StatusMessage";
+import PostSkeleton from "./PostSkeleton";
+import PostWidget from "./PostWidget";
 
-const PostsWidget = ({ userId, isProfile = false }) => {
-  const dispatch = useDispatch();
-  const apiFetch = useApiFetch();
-  const posts = useSelector((state) => state.posts);
-  const token = useSelector((state) => state.token);
+/* eslint-disable react/prop-types */
+// Shows what usePosts loaded: everyone's posts, or those of "person".
+// "newPostId" is the post just written here
+const PostsWidget = ({ feed, person, newPostId }) => {
+  const ownId = useSelector((state) => state.user._id);
+  const { posts, status, retry } = feed;
 
-  const getPosts = async () => {
-    try {
-      const response = await apiFetch(`${API_URL}/posts`, {
-        method: "GET",
-        headers: { Authorization: `Bearer ${token}` },
-      });
+  if (status === "loading")
+    return (
+      <>
+        <ScreenReaderText role="status">Loading posts</ScreenReaderText>
+        <PostSkeleton />
+        <PostSkeleton />
+      </>
+    );
 
-      if (!response.ok) {
-        throw new Error(`Error: ${response.status} ${response.statusText}`);
-      }
-
-      const data = await response.json();
-      console.log("All posts data:", data); // Log response for debugging
-
-      if (Array.isArray(data)) {
-        dispatch(setPosts({ posts: data }));
-      } else {
-        console.error("Unexpected data format:", data);
-        dispatch(setPosts({ posts: [] })); // Default to empty array if data format is incorrect
-      }
-    } catch (error) {
-      console.error("Failed to fetch posts:", error);
-      dispatch(setPosts({ posts: [] })); // Set posts to an empty array if fetch fails
-    }
-  };
-
-  const getUserPosts = async () => {
-    try {
-      const response = await apiFetch(
-        `${API_URL}/posts/${userId}/posts`,
-        {
-          method: "GET",
-          headers: { Authorization: `Bearer ${token}` },
-        }
+  if (posts.length === 0) {
+    if (status !== "ready")
+      return (
+        <StatusMessage
+          heading={person ? "These posts didn't load" : "The feed didn't load"}
+          onRetry={retry}
+        >
+          Check your connection, then try again.
+        </StatusMessage>
       );
+    if (person && person._id !== ownId)
+      return (
+        <StatusMessage
+          heading="Nothing posted yet"
+          action={
+            <Button variant="outlined" component={Link} to="/home">
+              Go to feed
+            </Button>
+          }
+        >
+          {person.firstName} hasn&apos;t posted anything.
+        </StatusMessage>
+      );
+    return (
+      <StatusMessage
+        heading="Nothing posted yet"
+        action={
+          <Button variant="contained" onClick={focusComposer}>
+            Write a post
+          </Button>
+        }
+      >
+        Somebody has to go first. It may as well be you.
+      </StatusMessage>
+    );
+  }
 
-      if (!response.ok) {
-        throw new Error(`Error: ${response.status} ${response.statusText}`);
-      }
-
-      const data = await response.json();
-      console.log("User posts data:", data); // Log response for debugging
-
-      if (Array.isArray(data)) {
-        dispatch(setPosts({ posts: data }));
-      } else {
-        console.error("Unexpected data format:", data);
-        dispatch(setPosts({ posts: [] })); // Default to empty array if data format is incorrect
-      }
-    } catch (error) {
-      console.error("Failed to fetch user posts:", error);
-      dispatch(setPosts({ posts: [] })); // Set posts to an empty array if fetch fails
-    }
-  };
-
-  useEffect(() => {
-    if (isProfile) {
-      getUserPosts();
-    } else {
-      getPosts();
-    }
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  return (
-    <>
-      {posts &&
-        posts.length > 0 &&
-        posts.map(
-          ({
-            _id,
-            userId,
-            firstName,
-            lastName,
-            description,
-            location,
-            picturePath,
-            userPicturePath,
-            likes,
-            comments,
-          }) => (
-            <PostWidget
-              key={_id}
-              postId={_id}
-              postUserId={userId}
-              name={`${firstName} ${lastName}`}
-              description={description}
-              location={location}
-              picturePath={picturePath}
-              userPicturePath={userPicturePath}
-              likes={likes}
-              comments={comments}
-            />
-          )
-        )}
-    </>
-  );
+  return posts.map((post) => (
+    <PostWidget
+      key={post._id}
+      post={post}
+      isNew={post._id === newPostId}
+      // A profile has its own button at the top
+      canAddFriend={!person}
+    />
+  ));
 };
 
 export default PostsWidget;

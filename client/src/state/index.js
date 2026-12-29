@@ -1,10 +1,11 @@
 import { createSlice } from "@reduxjs/toolkit";
 
 const initialState = {
-  mode: "light",
+  mode: "dark", // What new visitors see; a saved choice wins
   user: null,
   token: null,
   posts: [],
+  isSessionExpired: false, // Explains on the log in page why you are there
 };
 
 export const authSlice = createSlice({
@@ -17,20 +18,24 @@ export const authSlice = createSlice({
     setLogin: (state, action) => {
       state.user = action.payload.user;
       state.token = action.payload.token;
+      state.isSessionExpired = false;
     },
-    setLogout: (state) => {
+    setLogout: (state, action) => {
       state.user = null;
       state.token = null;
+      state.posts = [];
+      state.isSessionExpired = Boolean(action.payload?.isExpired);
     },
     setFriends: (state, action) => {
-      if (state.user) {
-        state.user.friends = action.payload.friends;
-      } else {
-        console.error("user friends non-existent :(");
-      }
+      // A reply can arrive after you logged out; nothing should be kept then
+      if (state.user) state.user.friends = action.payload.friends;
     },
     setPosts: (state, action) => {
-      state.posts = action.payload.posts;
+      if (!state.token) return; // Logged out before the reply came
+      // Newest first: ids start with the creation time, so they sort by age
+      state.posts = [...action.payload.posts].sort((a, b) =>
+        a._id < b._id ? 1 : -1
+      );
     },
     setPost: (state, action) => {
       const updatedPosts = state.posts.map((post) => {

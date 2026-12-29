@@ -1,10 +1,11 @@
 import { Box } from "@mui/material";
-import { styled } from "@mui/system";
+import { styled } from "@mui/material/styles";
 
 const WidgetWrapper = styled(Box)(({ theme }) => ({
-  padding: "1.5rem 1.5rem 0.75rem 1.5rem",
-  backgroundColor: theme.palette.background.alt,
-  borderRadius: "0.75rem",
+  padding: 20,
+  backgroundColor: theme.palette.background.paper,
+  borderRadius: 24,
+  [theme.breakpoints.down("sm")]: { padding: 16 },
 }));
 
 export default WidgetWrapper;
